@@ -1,1 +1,164 @@
-hello world
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>鬼抓人：無處可逃</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700;900&family=Zen+Maru+Gothic:wght@500;700;900&display=swap');
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #020202;
+            color: #e5e5e5;
+            font-family: 'Noto Serif TC', serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        .vignette-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, transparent 32%, rgba(6, 0, 0, 0.94) 100%);
+            z-index: 5;
+        }
+
+        #staticOverlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 12;
+            opacity: 0;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(255, 255, 255, 0.08) 0px,
+                rgba(0, 0, 0, 0.25) 2px,
+                rgba(180, 0, 0, 0.12) 3px
+            );
+            transition: opacity 0.08s ease;
+        }
+
+        #secondGhostBanner {
+            position: fixed;
+            inset: 0;
+            z-index: 35;
+            pointer-events: none;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: rgba(20, 0, 0, 0.35);
+        }
+        #secondGhostBanner.show {
+            display: flex;
+            animation: bannerFlash 0.18s infinite alternate;
+        }
+        @keyframes bannerFlash {
+            0% { opacity: 0.72; }
+            100% { opacity: 1; }
+        }
+
+        #jumpscareOverlay {
+            position: fixed;
+            inset: 0;
+            background-color: #000;
+            z-index: 100;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        #scareCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .scare-active {
+            display: flex !important;
+            animation: flashBg 0.055s infinite alternate;
+        }
+
+        @keyframes flashBg {
+            0% { background-color: #000000; }
+            45% { background-color: #360000; }
+            100% { background-color: #100000; }
+        }
+
+        .blood-text {
+            color: #dc2626;
+            text-shadow: 0 0 16px rgba(220, 38, 38, 0.9), 0 0 38px rgba(127, 29, 29, 0.95);
+        }
+
+        .horror-btn {
+            background: linear-gradient(180deg, #7f1d1d 0%, #3b0707 100%);
+            border: 1px solid #dc2626;
+            box-shadow: 0 0 18px rgba(220, 38, 38, 0.45), inset 0 0 12px rgba(0, 0, 0, 0.75);
+            transition: all 0.2s ease;
+        }
+        .horror-btn:hover {
+            background: linear-gradient(180deg, #991b1b 0%, #7f1d1d 100%);
+            box-shadow: 0 0 28px rgba(239, 68, 68, 0.85);
+            transform: scale(1.03);
+        }
+        .horror-btn:active {
+            transform: scale(0.97);
+        }
+
+        #joystickZone {
+            position: fixed;
+            bottom: 26px;
+            left: 24px;
+            width: 112px;
+            height: 112px;
+            border-radius: 9999px;
+            background: rgba(12, 4, 4, 0.6);
+            border: 2px solid rgba(185, 28, 28, 0.48);
+            z-index: 25;
+            display: none;
+            touch-action: none;
+            backdrop-filter: blur(2px);
+        }
+
+        #joystickKnob {
+            position: absolute;
+            width: 44px;
+            height: 44px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 35% 35%, #991b1b, #3b0707);
+            border: 1.5px solid #ef4444;
+            box-shadow: 0 0 12px rgba(220, 38, 38, 0.65);
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+        }
+
+        #sprintBtn {
+            position: fixed;
+            bottom: 42px;
+            right: 28px;
+            width: 78px;
+            height: 78px;
+            border-radius: 9999px;
+            background: radial-gradient(circle at 35% 35%, #7f1d1d, #2a0404);
+            border: 2px solid rgba(239, 68, 68, 0.75);
+            box-shadow: 0 0 18px rgba(220, 38, 38, 0.45);
+            color: #fecaca;
+            font-size: 14px;
+            font-weight: 900;
+            letter-spacing: 0.1em;
+            z-index: 25;
