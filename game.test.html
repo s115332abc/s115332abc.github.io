@@ -28,6 +28,7 @@
             height: 100%;
         }
 
+        /* 暗角壓迫與雜訊閃爍覆蓋層 */
         .vignette-overlay {
             position: fixed;
             inset: 0;
@@ -51,6 +52,7 @@
             transition: opacity 0.08s ease;
         }
 
+        /* 第二隻鬼登場警告 */
         #secondGhostBanner {
             position: fixed;
             inset: 0;
@@ -70,6 +72,7 @@
             100% { opacity: 1; }
         }
 
+        /* Jump Scare 全螢幕覆蓋層 */
         #jumpscareOverlay {
             position: fixed;
             inset: 0;
@@ -118,6 +121,7 @@
             transform: scale(0.97);
         }
 
+        /* 手機虛擬搖桿 */
         #joystickZone {
             position: fixed;
             bottom: 26px;
@@ -147,6 +151,7 @@
             pointer-events: none;
         }
 
+        /* 手機衝刺按鈕 */
         #sprintBtn {
             position: fixed;
             bottom: 42px;
@@ -162,3 +167,1424 @@
             font-weight: 900;
             letter-spacing: 0.1em;
             z-index: 25;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+        }
+        #sprintBtn.active {
+            background: radial-gradient(circle at 35% 35%, #dc2626, #7f1d1d);
+            transform: scale(0.93);
+            box-shadow: 0 0 26px rgba(239, 68, 68, 0.9);
+        }
+
+        /* 溫馨可愛封面樣式 */
+        .cute-cover {
+            background: linear-gradient(135deg, #FFF8E7 0%, #FFE4E1 50%, #FDE2E4 100%);
+            font-family: 'Zen Maru Gothic', sans-serif;
+        }
+        .cute-card {
+            background: rgba(255, 255, 255, 0.92);
+            border: 3px solid #FFD6E0;
+            box-shadow: 0 20px 50px rgba(244, 162, 168, 0.28), 0 4px 12px rgba(255, 182, 193, 0.2);
+        }
+        .cute-btn {
+            background: linear-gradient(135deg, #FF9AA2 0%, #FFB7B2 100%);
+            box-shadow: 0 8px 20px rgba(255, 154, 162, 0.45);
+            transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .cute-btn:hover {
+            transform: translateY(-2px) scale(1.04);
+            box-shadow: 0 12px 26px rgba(255, 154, 162, 0.6);
+        }
+        .cute-btn:active {
+            transform: scale(0.97);
+        }
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-14px) rotate(8deg); }
+        }
+        .float-deco {
+            animation: floatSlow 4.5s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="relative bg-black">
+
+    <!-- 遊戲主畫布 -->
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 暗角與接觸雜訊層 -->
+    <div class="vignette-overlay"></div>
+    <div id="staticOverlay"></div>
+
+    <!-- 第二隻鬼登場陰森警告 -->
+    <div id="secondGhostBanner">
+        <div class="text-center px-6 py-4 bg-black/80 border-y-2 border-red-800/90 w-full">
+            <p class="text-3xl sm:text-5xl font-black tracking-[0.25em] blood-text">
+                ……還有另一個。
+            </p>
+        </div>
+    </div>
+
+    <!-- 手機觸控控制 -->
+    <div id="joystickZone">
+        <div id="joystickKnob"></div>
+    </div>
+    <button id="sprintBtn" type="button">衝刺</button>
+
+    <!-- 遊戲中 HUD -->
+    <div id="hud" class="fixed top-0 left-0 right-0 p-4 flex justify-between items-start z-20 pointer-events-none hidden">
+        <div class="flex flex-col gap-1.5">
+            <div class="bg-black/80 border border-red-900/60 px-4 py-2 rounded-lg backdrop-blur-sm">
+                <div class="text-xs text-red-400 tracking-widest">存活時間</div>
+                <div id="timerDisplay" class="text-2xl font-black text-white tabular-nums">0.0 秒</div>
+            </div>
+            <div id="aiStateBadge" class="bg-black/80 border border-neutral-800 px-3 py-1 rounded text-xs text-neutral-400 tracking-widest w-fit">
+                狀態：巡邏搜尋中
+            </div>
+            <!-- 體力條 -->
+            <div class="bg-black/80 border border-neutral-800 px-3 py-1.5 rounded-lg w-40">
+                <div class="flex justify-between text-[10px] text-neutral-400 tracking-widest mb-1">
+                    <span>體力 (Shift)</span>
+                    <span id="staminaText">100%</span>
+                </div>
+                <div class="w-full h-2 bg-neutral-900 rounded-full overflow-hidden border border-neutral-700">
+                    <div id="staminaBar" class="h-full bg-gradient-to-r from-red-700 via-red-500 to-amber-300 transition-all duration-75" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col items-end gap-2 pointer-events-auto">
+            <div class="bg-black/80 border border-red-900/60 px-4 py-2 rounded-lg backdrop-blur-sm text-right">
+                <div class="text-xs text-neutral-400 tracking-widest">最高紀錄</div>
+                <div id="bestScoreDisplay" class="text-xl font-bold text-red-500 tabular-nums">0.0 秒</div>
+            </div>
+            <div id="ghostCountBadge" class="bg-black/80 border border-red-900/50 px-3 py-1 rounded text-xs text-red-300 tracking-widest">
+                惡鬼：1 隻
+            </div>
+            <button id="muteToggleHud" type="button" class="bg-black/80 hover:bg-red-950 border border-red-900/80 text-xs px-3 py-1.5 rounded text-neutral-300 transition flex items-center gap-1.5">
+                <span id="muteIconHud">🔊</span> <span id="muteTextHud">音效開啟</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 首頁 / 極度溫馨可愛的開始畫面 -->
+    <div id="startScreen" class="cute-cover fixed inset-0 z-30 flex flex-col items-center justify-center p-6 text-center overflow-hidden">
+        <!-- 飄浮的柔和圓點與小花裝飾 -->
+        <div class="pointer-events-none absolute inset-0 overflow-hidden">
+            <div class="float-deco absolute top-[10%] left-[8%] text-3xl opacity-75">🌸</div>
+            <div class="float-deco absolute top-[18%] right-[12%] text-2xl opacity-70" style="animation-delay: 0.8s;">🌼</div>
+            <div class="float-deco absolute bottom-[14%] left-[14%] text-2xl opacity-75" style="animation-delay: 1.4s;">🍀</div>
+            <div class="float-deco absolute bottom-[20%] right-[10%] text-3xl opacity-70" style="animation-delay: 2.1s;">🌷</div>
+            <div class="absolute top-[25%] left-[22%] w-16 h-16 rounded-full bg-white/40 blur-sm"></div>
+            <div class="absolute bottom-[28%] right-[22%] w-24 h-24 rounded-full bg-amber-100/50 blur-sm"></div>
+            <div class="absolute top-[55%] left-[6%] w-12 h-12 rounded-full bg-pink-200/40 blur-sm"></div>
+        </div>
+
+        <div class="cute-card relative max-w-md w-full rounded-[2rem] p-8 sm:p-10 flex flex-col items-center gap-5">
+            <div class="text-5xl sm:text-6xl drop-shadow-sm select-none">🐰🌿</div>
+            <h1 class="text-3xl sm:text-4xl font-black tracking-wide text-[#7D5A5A]">
+                森林散步小迷宮
+            </h1>
+            <p class="text-sm sm:text-base text-[#A07D7D] leading-relaxed -mt-2">
+                沿著安靜的小徑自由散步，<br>看看你能走多久吧 ☀️
+            </p>
+
+            <button id="startBtn" type="button" class="cute-btn w-full sm:w-auto px-12 py-4 rounded-full text-white font-black text-xl tracking-wider cursor-pointer mt-1">
+                開始散步 ✨
+            </button>
+
+            <div class="w-full bg-[#FFF5F0] border border-[#F5DDD5] rounded-2xl px-4 py-3 text-xs sm:text-sm text-[#8E6F6F] leading-relaxed mt-1">
+                <span class="font-bold text-[#7D5A5A]">小提示：</span>使用 <strong>WASD / 方向鍵</strong> 移動，按住 <strong>Shift</strong> 可以小跑喔
+            </div>
+
+            <div class="flex items-center justify-center gap-4 text-sm text-[#9B7E7E] mt-1">
+                <label class="flex items-center gap-2 cursor-pointer hover:text-[#7D5A5A] transition">
+                    <input type="checkbox" id="soundCheckbox" checked class="accent-[#FF9AA2] w-4 h-4 rounded">
+                    開啟音效
+                </label>
+                <input type="checkbox" id="reduceScareCheckbox" class="hidden">
+            </div>
+        </div>
+    </div>
+
+    <!-- 全螢幕 Jump Scare 畫布 -->
+    <div id="jumpscareOverlay">
+        <canvas id="scareCanvas"></canvas>
+    </div>
+
+    <!-- 結算畫面 -->
+    <div id="gameOverScreen" class="fixed inset-0 z-40 hidden flex-col items-center justify-center bg-black/95 p-6 text-center">
+        <div class="max-w-sm w-full flex flex-col items-center gap-5 border border-red-900/70 bg-neutral-950/90 p-8 rounded-2xl shadow-[0_0_55px_rgba(153,27,27,0.45)]">
+            <h2 class="text-4xl font-black blood-text tracking-wider">你被抓到了！</h2>
+            <p id="caughtByText" class="text-neutral-400 text-sm">「歪頭者」在走廊盡頭徹底吞噬了你…</p>
+
+            <div class="w-full grid grid-cols-2 gap-3 my-2">
+                <div class="bg-black border border-neutral-800 rounded-xl p-3">
+                    <div class="text-xs text-neutral-500">本次存活</div>
+                    <div id="finalTime" class="text-2xl font-black text-white tabular-nums mt-1">0.0 秒</div>
+                </div>
+                <div class="bg-black border border-red-900/50 rounded-xl p-3">
+                    <div class="text-xs text-red-400">最高紀錄</div>
+                    <div id="finalBestTime" class="text-2xl font-black text-red-500 tabular-nums mt-1">0.0 秒</div>
+                </div>
+            </div>
+
+            <button id="restartBtn" type="button" class="horror-btn w-full py-3.5 rounded-xl text-white font-bold text-lg tracking-widest cursor-pointer">
+                重新開始
+            </button>
+            <button id="backToMenuBtn" type="button" class="text-sm text-neutral-400 hover:text-white underline cursor-pointer mt-1">
+                返回首頁
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 遊戲全域變數與廢棄醫院迷宮設定
+        // ==========================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scareCanvas = document.getElementById('scareCanvas');
+        const sCtx = scareCanvas.getContext('2d');
+
+        const startScreen = document.getElementById('startScreen');
+        const gameOverScreen = document.getElementById('gameOverScreen');
+        const hud = document.getElementById('hud');
+        const timerDisplay = document.getElementById('timerDisplay');
+        const bestScoreDisplay = document.getElementById('bestScoreDisplay');
+        const aiStateBadge = document.getElementById('aiStateBadge');
+        const ghostCountBadge = document.getElementById('ghostCountBadge');
+        const staminaBar = document.getElementById('staminaBar');
+        const staminaText = document.getElementById('staminaText');
+        const staticOverlay = document.getElementById('staticOverlay');
+        const secondGhostBanner = document.getElementById('secondGhostBanner');
+        const caughtByText = document.getElementById('caughtByText');
+        const finalTime = document.getElementById('finalTime');
+        const finalBestTime = document.getElementById('finalBestTime');
+        const jumpscareOverlay = document.getElementById('jumpscareOverlay');
+        const joystickZone = document.getElementById('joystickZone');
+        const joystickKnob = document.getElementById('joystickKnob');
+        const sprintBtn = document.getElementById('sprintBtn');
+
+        const startBtn = document.getElementById('startBtn');
+        const restartBtn = document.getElementById('restartBtn');
+        const backToMenuBtn = document.getElementById('backToMenuBtn');
+        const soundCheckbox = document.getElementById('soundCheckbox');
+        const reduceScareCheckbox = document.getElementById('reduceScareCheckbox');
+        const muteToggleHud = document.getElementById('muteToggleHud');
+        const muteIconHud = document.getElementById('muteIconHud');
+        const muteTextHud = document.getElementById('muteTextHud');
+
+        // 廢棄醫院格狀迷宮地圖 (1 = 牆壁, 0 = 走廊)
+        const MAZE_MAP = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1],
+            [1,0,1,1,1,0,1,0,1,1,1,0,1,0,1,1,1,0,1],
+            [1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,1],
+            [1,0,1,0,1,1,0,1,1,0,1,1,0,1,1,0,1,0,1],
+            [1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,0,0,1],
+            [1,1,1,0,1,0,1,1,1,0,1,1,1,0,1,0,1,1,1],
+            [1,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,1],
+            [1,0,1,1,1,0,0,0,1,0,1,0,0,0,1,1,1,0,1],
+            [1,0,0,0,1,0,1,0,0,0,0,0,1,0,1,0,0,0,1],
+            [1,0,1,0,0,0,1,1,1,1,1,1,1,0,0,0,1,0,1],
+            [1,0,1,1,1,0,0,0,0,0,0,0,0,0,1,1,1,0,1],
+            [1,0,0,0,0,0,1,0,1,0,1,0,1,0,0,0,0,0,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+        const MAP_ROWS = MAZE_MAP.length;
+        const MAP_COLS = MAZE_MAP[0].length;
+        const TILE_SIZE = 64;
+
+        let gameState = 'MENU'; // MENU, PLAYING, SCARE, GAMEOVER
+        let animationId = null;
+        let scareAnimId = null;
+        let lastTime = 0;
+        let survivalTime = 0;
+        let bestTime = 0;
+        try {
+            bestTime = parseFloat(localStorage.getItem('ghostChaseBestTime') || '0');
+        } catch (e) {
+            bestTime = 0;
+        }
+        let soundEnabled = true;
+        let reduceScare = false;
+
+        // 第二隻鬼觸發時間（18～24 秒隨機）
+        let secondGhostSpawnTime = 20;
+        let secondGhostSpawned = false;
+        let killerGhost = null;
+
+        let viewW = window.innerWidth;
+        let viewH = window.innerHeight;
+        let camX = 0;
+        let camY = 0;
+
+        // 玩家狀態（含衝刺體力條）
+        const player = {
+            x: 0,
+            y: 0,
+            radius: 14,
+            baseSpeed: 205,
+            sprintSpeed: 295,
+            stamina: 100,
+            exhausted: false,
+            angle: 0
+        };
+
+        // 雙鬼陣列
+        let ghosts = [];
+
+        function createGhost(type, spawnC, spawnR) {
+            const pos = tileToWorld(spawnC, spawnR);
+            const isSecond = type === 'SILENT';
+            return {
+                id: type,
+                name: isSecond ? '無聲者' : '歪頭者',
+                x: pos.x,
+                y: pos.y,
+                radius: 16,
+                patrolSpeed: isSecond ? 132 : 126,
+                chaseBaseSpeed: isSecond ? 182 : 176,
+                speed: isSecond ? 132 : 126,
+                mode: 'PATROL',
+                path: [],
+                pathTimer: 0,
+                patrolTarget: null,
+                wobble: Math.random() * 10,
+                twitchOffset: { x: 0, y: 0, tilt: isSecond ? -0.34 : 0.28 },
+                twitchTimer: 0,
+                visiblePrev: false,
+                spotCooldown: 0,
+                trails: [],
+                trailTimer: 0,
+                // 外觀差異化（恐怖谷效應）
+                headTilt: isSecond ? -0.34 : 0.28,
+                faceAspect: isSecond ? { rx: 0.31, ry: 0.49 } : { rx: 0.37, ry: 0.44 },
+                mouthStyle: isSecond ? 'STRETCH' : 'GRIN'
+            };
+        }
+
+        const keys = {};
+        let touchTarget = null;
+        let joystickVec = { x: 0, y: 0 };
+        let joystickActive = false;
+        let touchSprinting = false;
+
+        let audioCtx = null;
+        let heartbeatTimer = null;
+        let staticFlashTimer = 0;
+
+        const walkableTiles = [];
+        for (let r = 0; r < MAP_ROWS; r++) {
+            for (let c = 0; c < MAP_COLS; c++) {
+                if (MAZE_MAP[r][c] === 0) walkableTiles.push({ c, r });
+            }
+        }
+
+        // ==========================================
+        // 2. Web Audio API 動態恐怖音效
+        // ==========================================
+        function initAudio() {
+            try {
+                if (!audioCtx) {
+                    const AudioContext = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioContext) return;
+                    audioCtx = new AudioContext();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+            } catch (e) {
+                console.warn('音效初始化失敗，將以靜音模式繼續：', e);
+            }
+        }
+
+        function playHeartbeat(intensity = 0.5) {
+            if (!soundEnabled || !audioCtx || gameState !== 'PLAYING') return;
+            const now = audioCtx.currentTime;
+            createBeat(now, 58, 0.3 * intensity, 0.14);
+            createBeat(now + 0.16, 46, 0.2 * intensity, 0.12);
+        }
+
+        function createBeat(time, freq, vol, duration) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, time);
+            osc.frequency.exponentialRampToValueAtTime(24, time + duration);
+
+            gain.gain.setValueAtTime(0.001, time);
+            gain.gain.linearRampToValueAtTime(vol, time + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + duration);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(time);
+            osc.stop(time + duration);
+        }
+
+        // 靠近或照到鬼瞬間的低音心悸衝擊
+        function playSpotSting() {
+            if (!soundEnabled || !audioCtx || gameState !== 'PLAYING') return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(95, now);
+            osc.frequency.exponentialRampToValueAtTime(28, now + 0.45);
+            gain.gain.setValueAtTime(0.24, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(340, now);
+
+            osc.connect(filter);
+            filter.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.52);
+        }
+
+        // 第二隻鬼登場時的尖銳金屬摩擦音
+        function playSecondGhostSpawnSound() {
+            if (!soundEnabled || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const freqs = [1420, 1485, 2190];
+            freqs.forEach((f, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(f, now);
+                osc.frequency.linearRampToValueAtTime(f * 0.72, now + 1.3);
+                gain.gain.setValueAtTime(0.001, now);
+                gain.gain.linearRampToValueAtTime(0.09 / (idx + 1), now + 0.08);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 1.45);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 1.5);
+            });
+            playSpotSting();
+        }
+
+        // 全螢幕 Jump Scare 刺耳尖叫音效
+        function playJumpScareSound() {
+            if (!soundEnabled || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const duration = reduceScare ? 0.95 : 2.15;
+
+            const subOsc = audioCtx.createOscillator();
+            const subGain = audioCtx.createGain();
+            subOsc.type = 'sawtooth';
+            subOsc.frequency.setValueAtTime(118, now);
+            subOsc.frequency.exponentialRampToValueAtTime(20, now + 0.7);
+            subGain.gain.setValueAtTime(reduceScare ? 0.18 : 0.48, now);
+            subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+            subOsc.connect(subGain);
+            subGain.connect(audioCtx.destination);
+            subOsc.start(now);
+            subOsc.stop(now + 0.75);
+
+            const freqs = [505, 558, 1085, 1690, 2410];
+            freqs.forEach((f, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = idx % 2 === 0 ? 'sawtooth' : 'square';
+                osc.frequency.setValueAtTime(f * 0.6, now);
+                osc.frequency.exponentialRampToValueAtTime(f * 1.62, now + 0.11);
+                osc.frequency.linearRampToValueAtTime(f * 0.82, now + duration * 0.62);
+                osc.frequency.exponentialRampToValueAtTime(f * 0.42, now + duration);
+
+                const vol = (reduceScare ? 0.08 : 0.21) / (idx * 0.62 + 1);
+                gain.gain.setValueAtTime(0.01, now);
+                gain.gain.linearRampToValueAtTime(vol, now + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            });
+
+            const bufferSize = Math.floor(audioCtx.sampleRate * duration);
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = (Math.random() * 2 - 1) * (i < bufferSize * 0.2 ? 1.25 : 0.9);
+            }
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(1800, now);
+            filter.Q.setValueAtTime(1.1, now);
+
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.setValueAtTime(reduceScare ? 0.15 : 0.52, now);
+            noiseGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+            noise.connect(filter);
+            filter.connect(noiseGain);
+            noiseGain.connect(audioCtx.destination);
+            noise.start(now);
+        }
+
+        function getNearestGhost() {
+            let nearest = ghosts[0];
+            let minDist = Infinity;
+            for (const g of ghosts) {
+                const d = Math.hypot(g.x - player.x, g.y - player.y);
+                if (d < minDist) {
+                    minDist = d;
+                    nearest = g;
+                }
+            }
+            return { ghost: nearest, dist: minDist };
+        }
+
+        function scheduleHeartbeat() {
+            if (gameState !== 'PLAYING') return;
+            const { ghost: ng, dist } = getNearestGhost();
+            const maxDist = TILE_SIZE * 9;
+            const ratio = Math.max(0, Math.min(1, dist / maxDist));
+            const interval = (ng && ng.mode === 'CHASE' ? 220 : 360) + ratio * 720;
+            const intensity = 1 - ratio * 0.68;
+            playHeartbeat(intensity);
+            heartbeatTimer = setTimeout(scheduleHeartbeat, interval);
+        }
+
+        // ==========================================
+        // 3. 嚴格防穿牆碰撞、視線檢測與 BFS 尋路
+        // ==========================================
+        function isWall(c, r) {
+            if (r < 0 || r >= MAP_ROWS || c < 0 || c >= MAP_COLS) return true;
+            return MAZE_MAP[r][c] === 1;
+        }
+
+        function worldToTile(x, y) {
+            return {
+                c: Math.floor(x / TILE_SIZE),
+                r: Math.floor(y / TILE_SIZE)
+            };
+        }
+
+        function tileToWorld(c, r) {
+            return {
+                x: c * TILE_SIZE + TILE_SIZE / 2,
+                y: r * TILE_SIZE + TILE_SIZE / 2
+            };
+        }
+
+        function resolveMazeCollisions(entity) {
+            const tile = worldToTile(entity.x, entity.y);
+            for (let r = tile.r - 1; r <= tile.r + 1; r++) {
+                for (let c = tile.c - 1; c <= tile.c + 1; c++) {
+                    if (!isWall(c, r)) continue;
+                    const rx = c * TILE_SIZE;
+                    const ry = r * TILE_SIZE;
+                    const closestX = Math.max(rx, Math.min(entity.x, rx + TILE_SIZE));
+                    const closestY = Math.max(ry, Math.min(entity.y, ry + TILE_SIZE));
+                    const dx = entity.x - closestX;
+                    const dy = entity.y - closestY;
+                    const distSq = dx * dx + dy * dy;
+                    if (distSq < entity.radius * entity.radius) {
+                        const dist = Math.sqrt(distSq) || 0.001;
+                        const overlap = entity.radius - dist;
+                        entity.x += (dx / dist) * overlap;
+                        entity.y += (dy / dist) * overlap;
+                    }
+                }
+            }
+        }
+
+        function hasLineOfSight(x1, y1, x2, y2) {
+            const dist = Math.hypot(x2 - x1, y2 - y1);
+            const steps = Math.ceil(dist / 12);
+            if (steps === 0) return true;
+            for (let i = 1; i < steps; i++) {
+                const t = i / steps;
+                const tile = worldToTile(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t);
+                if (isWall(tile.c, tile.r)) return false;
+            }
+            return true;
+        }
+
+        function findPathBFS(startC, startR, goalC, goalR) {
+            if (isWall(goalC, goalR)) return [];
+            const queue = [{ c: startC, r: startR }];
+            const visited = new Set([`${startC},${startR}`]);
+            const parent = new Map();
+            const dirs = [
+                { dc: 0, dr: -1 }, { dc: 0, dr: 1 },
+                { dc: -1, dr: 0 }, { dc: 1, dr: 0 }
+            ];
+
+            while (queue.length > 0) {
+                const curr = queue.shift();
+                if (curr.c === goalC && curr.r === goalR) {
+                    const path = [];
+                    let node = curr;
+                    while (node && !(node.c === startC && node.r === startR)) {
+                        path.push(tileToWorld(node.c, node.r));
+                        node = parent.get(`${node.c},${node.r}`);
+                    }
+                    return path.reverse();
+                }
+
+                for (const d of dirs) {
+                    const nc = curr.c + d.dc;
+                    const nr = curr.r + d.dr;
+                    const key = `${nc},${nr}`;
+                    if (!isWall(nc, nr) && !visited.has(key)) {
+                        visited.add(key);
+                        parent.set(key, curr);
+                        queue.push({ c: nc, r: nr });
+                    }
+                }
+            }
+            return [];
+        }
+
+        function pickRandomPatrolTile() {
+            const pTile = worldToTile(player.x, player.y);
+            const candidates = walkableTiles.filter(t => Math.abs(t.c - pTile.c) + Math.abs(t.r - pTile.r) > 2);
+            return candidates[Math.floor(Math.random() * candidates.length)] || walkableTiles[0];
+        }
+
+        // 在迷宮另一側尋找離玩家最遠的角落誕生第二隻鬼
+        function spawnSecondGhost() {
+            secondGhostSpawned = true;
+            let bestTile = { c: 17, r: 12 };
+            let maxDist = -1;
+            const corners = [
+                { c: 1, r: 1 }, { c: 17, r: 1 },
+                { c: 1, r: 12 }, { c: 17, r: 12 }
+            ];
+            for (const ct of corners) {
+                const w = tileToWorld(ct.c, ct.r);
+                const d = Math.hypot(w.x - player.x, w.y - player.y);
+                if (d > maxDist) {
+                    maxDist = d;
+                    bestTile = ct;
+                }
+            }
+            const g2 = createGhost('SILENT', bestTile.c, bestTile.r);
+            g2.patrolTarget = pickRandomPatrolTile();
+            ghosts.push(g2);
+
+            ghostCountBadge.textContent = '⚠️ 惡鬼：2 隻（包夾中）';
+            ghostCountBadge.className = 'bg-red-950/90 border border-red-500 px-3 py-1 rounded text-xs text-red-200 font-bold tracking-widest animate-pulse';
+
+            playSecondGhostSpawnSound();
+            staticFlashTimer = 0.65;
+            secondGhostBanner.classList.add('show');
+            setTimeout(() => {
+                secondGhostBanner.classList.remove('show');
+            }, 2400);
+        }
+
+        // ==========================================
+        // 4. 畫布調整與遊戲流程控制
+        // ==========================================
+        function resizeCanvas() {
+            viewW = window.innerWidth;
+            viewH = window.innerHeight;
+            canvas.width = viewW;
+            canvas.height = viewH;
+            scareCanvas.width = viewW;
+            scareCanvas.height = viewH;
+
+            if (gameState === 'PLAYING' && ('ontouchstart' in window || viewW < 820)) {
+                joystickZone.style.display = 'block';
+                sprintBtn.style.display = 'flex';
+            }
+        }
+
+        function startGame() {
+            initAudio();
+            soundEnabled = soundCheckbox.checked;
+            reduceScare = reduceScareCheckbox.checked;
+            updateMuteUI();
+
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            gameOverScreen.classList.remove('flex');
+            jumpscareOverlay.classList.remove('scare-active');
+            secondGhostBanner.classList.remove('show');
+            hud.classList.remove('hidden');
+
+            if ('ontouchstart' in window || window.innerWidth < 820) {
+                joystickZone.style.display = 'block';
+                sprintBtn.style.display = 'flex';
+            } else {
+                joystickZone.style.display = 'none';
+                sprintBtn.style.display = 'none';
+            }
+
+            const pStart = tileToWorld(9, 7);
+            player.x = pStart.x;
+            player.y = pStart.y;
+            player.stamina = 100;
+            player.exhausted = false;
+            player.angle = 0;
+            touchTarget = null;
+            joystickVec = { x: 0, y: 0 };
+            touchSprinting = false;
+
+            const g1 = createGhost('TILTER', 1, 1);
+            g1.patrolTarget = pickRandomPatrolTile();
+            ghosts = [g1];
+            killerGhost = g1;
+
+            secondGhostSpawned = false;
+            secondGhostSpawnTime = 18 + Math.random() * 6; // 18～24 秒隨機登場
+            ghostCountBadge.textContent = '惡鬼：1 隻';
+            ghostCountBadge.className = 'bg-black/80 border border-red-900/50 px-3 py-1 rounded text-xs text-red-300 tracking-widest';
+
+            survivalTime = 0;
+            bestScoreDisplay.textContent = `${bestTime.toFixed(1)} 秒`;
+            timerDisplay.textContent = `0.0 秒`;
+            aiStateBadge.textContent = '狀態：巡邏搜尋中';
+            aiStateBadge.className = 'bg-black/80 border border-neutral-800 px-3 py-1 rounded text-xs text-neutral-400 tracking-widest w-fit';
+
+            gameState = 'PLAYING';
+            lastTime = performance.now();
+
+            if (scareAnimId) cancelAnimationFrame(scareAnimId);
+            clearTimeout(heartbeatTimer);
+            scheduleHeartbeat();
+
+            if (animationId) cancelAnimationFrame(animationId);
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        function triggerJumpScare(ghostObj) {
+            gameState = 'SCARE';
+            killerGhost = ghostObj || ghosts[0];
+            clearTimeout(heartbeatTimer);
+            joystickZone.style.display = 'none';
+            sprintBtn.style.display = 'none';
+            secondGhostBanner.classList.remove('show');
+            staticOverlay.style.opacity = '0';
+
+            if (survivalTime > bestTime) {
+                bestTime = survivalTime;
+                try {
+                    localStorage.setItem('ghostChaseBestTime', bestTime.toFixed(1));
+                } catch (e) {}
+            }
+
+            hud.classList.add('hidden');
+            jumpscareOverlay.classList.add('scare-active');
+            playJumpScareSound();
+
+            initScareBloodState();
+            scareStartTime = performance.now();
+            scareAnimId = requestAnimationFrame(drawJumpScareLoop);
+
+            const scareDuration = reduceScare ? 950 : 2100;
+            setTimeout(() => {
+                if (scareAnimId) cancelAnimationFrame(scareAnimId);
+                jumpscareOverlay.classList.remove('scare-active');
+                showGameOver();
+            }, scareDuration);
+        }
+
+        function showGameOver() {
+            gameState = 'GAMEOVER';
+            caughtByText.textContent = `「${killerGhost ? killerGhost.name : '惡鬼'}」在走廊盡頭徹底吞噬了你…`;
+            finalTime.textContent = `${survivalTime.toFixed(1)} 秒`;
+            finalBestTime.textContent = `${bestTime.toFixed(1)} 秒`;
+            gameOverScreen.classList.remove('hidden');
+            gameOverScreen.classList.add('flex');
+        }
+
+        function updateMuteUI() {
+            if (soundEnabled) {
+                muteIconHud.textContent = '🔊';
+                muteTextHud.textContent = '音效開啟';
+            } else {
+                muteIconHud.textContent = '🔇';
+                muteTextHud.textContent = '靜音中';
+            }
+        }
+
+        // ==========================================
+        // 5. 遊戲邏輯更新（雙鬼 BFS 包夾 + 衝刺體力）
+        // ==========================================
+        function update(dt) {
+            survivalTime += dt;
+            timerDisplay.textContent = `${survivalTime.toFixed(1)} 秒`;
+
+            // 觸發第二隻鬼「無聲者」登場
+            if (!secondGhostSpawned && survivalTime >= secondGhostSpawnTime) {
+                spawnSecondGhost();
+            }
+
+            // 玩家移動與衝刺
+            let moveX = 0;
+            let moveY = 0;
+            if (keys['ArrowUp'] || keys['w'] || keys['W']) moveY -= 1;
+            if (keys['ArrowDown'] || keys['s'] || keys['S']) moveY += 1;
+            if (keys['ArrowLeft'] || keys['a'] || keys['A']) moveX -= 1;
+            if (keys['ArrowRight'] || keys['d'] || keys['D']) moveX += 1;
+
+            if (moveX === 0 && moveY === 0 && (Math.abs(joystickVec.x) > 0.08 || Math.abs(joystickVec.y) > 0.08)) {
+                moveX = joystickVec.x;
+                moveY = joystickVec.y;
+            } else if (moveX === 0 && moveY === 0 && touchTarget) {
+                const dx = touchTarget.x + camX - player.x;
+                const dy = touchTarget.y + camY - player.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 10) {
+                    moveX = dx / dist;
+                    moveY = dy / dist;
+                }
+            }
+
+            const isMoving = moveX !== 0 || moveY !== 0;
+            const wantsSprint = keys['Shift'] || touchSprinting;
+            const isSprinting = isMoving && wantsSprint && !player.exhausted && player.stamina > 0;
+
+            if (isSprinting) {
+                player.stamina = Math.max(0, player.stamina - 34 * dt);
+                if (player.stamina <= 0) player.exhausted = true;
+            } else {
+                const recoverRate = player.exhausted ? 18 : 22;
+                player.stamina = Math.min(100, player.stamina + recoverRate * dt);
+                if (player.exhausted && player.stamina >= 30) player.exhausted = false;
+            }
+
+            const pct = Math.round(player.stamina);
+            staminaBar.style.width = `${pct}%`;
+            staminaText.textContent = player.exhausted ? '力竭' : `${pct}%`;
+            staminaBar.className = player.exhausted
+                ? 'h-full bg-red-900 transition-all duration-75'
+                : 'h-full bg-gradient-to-r from-red-700 via-red-500 to-amber-300 transition-all duration-75';
+
+            if (isMoving) {
+                const len = Math.hypot(moveX, moveY);
+                const curSpeed = isSprinting ? player.sprintSpeed : player.baseSpeed;
+                player.x += (moveX / len) * curSpeed * dt;
+                player.y += (moveY / len) * curSpeed * dt;
+                player.angle = Math.atan2(moveY, moveX);
+            }
+            resolveMazeCollisions(player);
+
+            // 攝影機平滑跟隨
+            const mapW = MAP_COLS * TILE_SIZE;
+            const mapH = MAP_ROWS * TILE_SIZE;
+            let targetCamX = Math.max(0, Math.min(Math.max(0, mapW - viewW), player.x - viewW / 2));
+            let targetCamY = Math.max(0, Math.min(Math.max(0, mapH - viewH), player.y - viewH / 2));
+            if (viewW > mapW) targetCamX = -(viewW - mapW) / 2;
+            if (viewH > mapH) targetCamY = -(viewH - mapH) / 2;
+            camX += (targetCamX - camX) * Math.min(1, dt * 8);
+            camY += (targetCamY - camY) * Math.min(1, dt * 8);
+
+            // 更新每隻鬼的 AI、抽搐動畫與防穿牆 BFS 尋路
+            let anyChasing = false;
+            for (const g of ghosts) {
+                g.wobble += dt * 9;
+                g.spotCooldown = Math.max(0, g.spotCooldown - dt);
+
+                // 不自然的恐怖谷抽搐抖動
+                g.twitchTimer -= dt;
+                if (g.twitchTimer <= 0) {
+                    if (Math.random() < 0.28) {
+                        g.twitchOffset.x = (Math.random() - 0.5) * 6;
+                        g.twitchOffset.y = (Math.random() - 0.5) * 5;
+                        g.twitchOffset.tilt = g.headTilt + (Math.random() - 0.5) * 0.35;
+                        g.twitchTimer = 0.05 + Math.random() * 0.06;
+                    } else {
+                        g.twitchOffset.x = 0;
+                        g.twitchOffset.y = 0;
+                        g.twitchOffset.tilt = g.headTilt;
+                        g.twitchTimer = 0.14 + Math.random() * 0.32;
+                    }
+                }
+
+                const distToPlayer = Math.hypot(player.x - g.x, player.y - g.y);
+                const canSee = hasLineOfSight(g.x, g.y, player.x, player.y);
+                const lightRadius = Math.max(175, Math.min(275, Math.min(viewW, viewH) * 0.42));
+                const isVisible = (canSee && distToPlayer < lightRadius * 1.1) || distToPlayer < TILE_SIZE * 2.1;
+
+                // 靠近或照到鬼的瞬間：低音心悸衝擊 + 微弱雜訊閃爍
+                if (isVisible && !g.visiblePrev && g.spotCooldown <= 0) {
+                    playSpotSting();
+                    staticFlashTimer = 0.26;
+                    g.spotCooldown = 2.8;
+                }
+                g.visiblePrev = isVisible;
+
+                if ((canSee && distToPlayer < TILE_SIZE * 7.2) || distToPlayer < TILE_SIZE * 3.4) {
+                    g.mode = 'CHASE';
+                    anyChasing = true;
+                } else if (g.mode === 'CHASE' && distToPlayer > TILE_SIZE * 8.2 && !canSee) {
+                    g.mode = 'PATROL';
+                }
+
+                const speedBonus = Math.min(72, survivalTime * 1.85);
+                g.speed = g.mode === 'CHASE'
+                    ? g.chaseBaseSpeed + speedBonus
+                    : g.patrolSpeed + speedBonus * 0.55;
+
+                // 高頻 BFS 尋路更新
+                g.pathTimer -= dt;
+                if (g.pathTimer <= 0 || g.path.length === 0) {
+                    const gTile = worldToTile(g.x, g.y);
+                    if (g.mode === 'CHASE') {
+                        const pTile = worldToTile(player.x, player.y);
+                        g.path = findPathBFS(gTile.c, gTile.r, pTile.c, pTile.r);
+                        g.pathTimer = 0.14;
+                    } else {
+                        if (!g.patrolTarget || (gTile.c === g.patrolTarget.c && gTile.r === g.patrolTarget.r)) {
+                            g.patrolTarget = pickRandomPatrolTile();
+                        }
+                        g.path = findPathBFS(gTile.c, gTile.r, g.patrolTarget.c, g.patrolTarget.r);
+                        g.pathTimer = 0.5;
+                    }
+                }
+
+                if (g.path.length > 0) {
+                    const nextPt = g.path[0];
+                    const dx = nextPt.x - g.x;
+                    const dy = nextPt.y - g.y;
+                    const d = Math.hypot(dx, dy);
+                    if (d < 10) {
+                        g.path.shift();
+                    } else {
+                        g.x += (dx / d) * g.speed * dt;
+                        g.y += (dy / d) * g.speed * dt;
+                    }
+                }
+
+                // 嚴格防穿牆
+                resolveMazeCollisions(g);
+
+                // 血腥殘影
+                g.trailTimer -= dt;
+                if (g.trailTimer <= 0) {
+                    g.trails.push({ x: g.x, y: g.y, alpha: 0.4 });
+                    if (g.trails.length > 6) g.trails.shift();
+                    g.trailTimer = 0.07;
+                }
+                for (const tr of g.trails) tr.alpha = Math.max(0, tr.alpha - dt * 1.1);
+
+                // 抓到判定
+                if (distToPlayer < player.radius + g.radius - 3) {
+                    triggerJumpScare(g);
+                    return;
+                }
+            }
+
+            if (anyChasing) {
+                aiStateBadge.textContent = '⚠️ 惡鬼正在高速追殺你！';
+                aiStateBadge.className = 'bg-red-950/90 border border-red-600 px-3 py-1 rounded text-xs text-red-200 font-bold tracking-widest w-fit animate-pulse';
+            } else {
+                aiStateBadge.textContent = '狀態：巡邏搜尋中';
+                aiStateBadge.className = 'bg-black/80 border border-neutral-800 px-3 py-1 rounded text-xs text-neutral-400 tracking-widest w-fit';
+            }
+
+            // 雜訊閃爍衰減
+            if (staticFlashTimer > 0) {
+                staticFlashTimer = Math.max(0, staticFlashTimer - dt);
+                staticOverlay.style.opacity = (Math.random() * 0.5 + 0.25).toFixed(2);
+            } else {
+                staticOverlay.style.opacity = '0';
+            }
+        }
+
+        // ==========================================
+        // 6. 迷宮與寫實恐怖谷惡鬼繪製
+        // ==========================================
+        function drawMaze() {
+            for (let r = 0; r < MAP_ROWS; r++) {
+                for (let c = 0; c < MAP_COLS; c++) {
+                    if (MAZE_MAP[r][c] !== 0) continue;
+                    const x = c * TILE_SIZE;
+                    const y = r * TILE_SIZE;
+                    ctx.fillStyle = (r + c) % 2 === 0 ? '#0d0c0c' : '#09090b';
+                    ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                    ctx.strokeStyle = 'rgba(40, 20, 20, 0.25)';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
+                }
+            }
+
+            for (let r = 0; r < MAP_ROWS; r++) {
+                for (let c = 0; c < MAP_COLS; c++) {
+                    if (MAZE_MAP[r][c] !== 1) continue;
+                    const x = c * TILE_SIZE;
+                    const y = r * TILE_SIZE;
+                    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+                    ctx.fillRect(x + 6, y + 8, TILE_SIZE, TILE_SIZE);
+                    ctx.fillStyle = '#1b1414';
+                    ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                    ctx.fillStyle = '#2c1e1e';
+                    ctx.fillRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 12);
+                    ctx.strokeStyle = '#3f1d1d';
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(x, y, TILE_SIZE, TILE_SIZE);
+                }
+            }
+        }
+
+        // 繪製走廊中的寫實恐怖谷「七竅流血」惡鬼（大黑眼 + 張大無笑黑嘴）
+        function drawCorridorGhost(g) {
+            for (const tr of g.trails) {
+                if (tr.alpha <= 0.02) continue;
+                ctx.save();
+                ctx.translate(tr.x, tr.y);
+                ctx.fillStyle = `rgba(95, 0, 0, ${tr.alpha * 0.48})`;
+                ctx.beginPath();
+                ctx.arc(0, 0, g.radius * 0.9, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            ctx.save();
+            ctx.translate(g.x + g.twitchOffset.x, g.y + g.twitchOffset.y + Math.sin(g.wobble) * 2.5);
+            ctx.rotate(g.twitchOffset.tilt);
+
+            const aura = ctx.createRadialGradient(0, 0, 6, 0, 0, 44);
+            aura.addColorStop(0, g.mode === 'CHASE' ? 'rgba(170, 0, 0, 0.52)' : 'rgba(95, 0, 0, 0.34)');
+            aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath();
+            ctx.arc(0, 0, 44, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 濕冷凌亂貼臉黑髮
+            ctx.fillStyle = '#050505';
+            ctx.beginPath();
+            ctx.ellipse(0, 3, 20, 24, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 蒼白青灰臘質皮膚臉龐
+            const faceGrad = ctx.createRadialGradient(-2, -4, 2, 0, -1, 17);
+            faceGrad.addColorStop(0, '#c8c8c0');
+            faceGrad.addColorStop(0.58, '#8a8d87');
+            faceGrad.addColorStop(1, '#2b2829');
+            ctx.fillStyle = faceGrad;
+            ctx.beginPath();
+            ctx.ellipse(0, -1, 13 * (g.faceAspect.rx / 0.35), 17 * (g.faceAspect.ry / 0.45), 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 巨大的純黑雙眼（深陷、幾乎沒有眼白）
+            [-5.2, 5.2].forEach(ex => {
+                ctx.fillStyle = 'rgba(18, 10, 12, 0.8)';
+                ctx.beginPath();
+                ctx.ellipse(ex, -4.5, 4.4, 5.2, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#020202';
+                ctx.beginPath();
+                ctx.ellipse(ex, -4.5, 3.8, 4.6, 0, 0, Math.PI * 2);
+                ctx.fill();
+                // 微弱濕潤淚膜高光
+                ctx.fillStyle = 'rgba(220, 225, 230, 0.55)';
+                ctx.beginPath();
+                ctx.arc(ex - 1.1, -6.2, 0.8, 0, Math.PI * 2);
+                ctx.fill();
+            });
+
+            // 七竅流血
+            ctx.strokeStyle = '#6e0000';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(-5.5, 0); ctx.lineTo(-6.2, 10);
+            ctx.moveTo(5.5, 0); ctx.lineTo(6.2, 11);
+            ctx.moveTo(-1.5, 1.8); ctx.lineTo(-1.8, 6);
+            ctx.moveTo(1.5, 1.8); ctx.lineTo(1.8, 6);
+            ctx.moveTo(-12, -1); ctx.lineTo(-13.5, 9);
+            ctx.moveTo(12, -1); ctx.lineTo(13.5, 9);
+            ctx.stroke();
+
+            // 張得極大、但沒有笑的洞穴狀黑嘴
+            ctx.fillStyle = '#050000';
+            ctx.strokeStyle = '#3d0808';
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.ellipse(0, 8.8, 5.8, 7.2, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function draw() {
+            ctx.fillStyle = '#020202';
+            ctx.fillRect(0, 0, viewW, viewH);
+
+            ctx.save();
+            ctx.translate(-camX, -camY);
+
+            drawMaze();
+
+            // 玩家
+            ctx.save();
+            ctx.translate(player.x, player.y);
+            ctx.rotate(player.angle);
+            ctx.fillStyle = '#e5e5e5';
+            ctx.beginPath();
+            ctx.arc(0, 0, player.radius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.beginPath();
+            ctx.arc(player.radius - 2, 0, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+
+            // 只有在靠近或手電筒視線照到時才看得見鬼
+            const lightRadius = Math.max(175, Math.min(275, Math.min(viewW, viewH) * 0.42));
+            for (const g of ghosts) {
+                const dist = Math.hypot(g.x - player.x, g.y - player.y);
+                const canSee = hasLineOfSight(player.x, player.y, g.x, g.y);
+                if ((canSee && dist < lightRadius * 1.15) || dist < TILE_SIZE * 2.2) {
+                    drawCorridorGhost(g);
+                }
+            }
+
+            ctx.restore();
+
+            // 黑暗手電筒視野遮罩
+            const pScreenX = player.x - camX;
+            const pScreenY = player.y - camY;
+            const maskGrad = ctx.createRadialGradient(
+                pScreenX, pScreenY, player.radius * 2,
+                pScreenX, pScreenY, lightRadius
+            );
+            maskGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+            maskGrad.addColorStop(0.55, 'rgba(0, 0, 0, 0.62)');
+            maskGrad.addColorStop(1, 'rgba(0, 0, 0, 0.98)');
+            ctx.fillStyle = maskGrad;
+            ctx.fillRect(0, 0, viewW, viewH);
+
+            // 最近惡鬼距離帶來的血紅壓迫感
+            const { ghost: ng, dist: minDist } = getNearestGhost();
+            if (minDist < TILE_SIZE * 4.2) {
+                const dangerAlpha = (1 - minDist / (TILE_SIZE * 4.2)) * (ng.mode === 'CHASE' ? 0.42 : 0.2);
+                ctx.fillStyle = `rgba(165, 0, 0, ${dangerAlpha})`;
+                ctx.fillRect(0, 0, viewW, viewH);
+            }
+        }
+
+        function gameLoop(timestamp) {
+            if (gameState !== 'PLAYING') return;
+            const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+            lastTime = timestamp;
+
+            update(dt);
+            draw();
+
+            animationId = requestAnimationFrame(gameLoop);
+        }
+
+        // ==========================================
+        // 7. 恐怖谷寫實七竅流血全螢幕 Jump Scare
+        // ==========================================
+        let scareStartTime = 0;
+        let bloodDrops = [];
+        let screenSplatters = [];
+
+        function initScareBloodState() {
+            bloodDrops = [];
+            screenSplatters = [];
+            const sources = [
+                { x: -0.21, y: -0.09 }, { x: -0.14, y: -0.09 },
+                { x: 0.14, y: -0.09 },  { x: 0.21, y: -0.09 },
+                { x: -0.04, y: 0.06 },  { x: 0.04, y: 0.06 },
+                { x: -0.35, y: 0.01 },  { x: 0.35, y: 0.01 },
+                { x: -0.22, y: 0.24 },  { x: 0.0, y: 0.26 }, { x: 0.22, y: 0.24 }
+            ];
+            sources.forEach(src => {
+                for (let i = 0; i < 4; i++) {
+                    bloodDrops.push({
+                        sx: src.x + (Math.random() - 0.5) * 0.04,
+                        sy: src.y + (Math.random() - 0.5) * 0.02,
+                        speed: 0.15 + Math.random() * 0.32,
+                        width: 0.012 + Math.random() * 0.02,
+                        len: 0.07 + Math.random() * 0.19
+                    });
+                }
+            });
+            for (let i = 0; i < 28; i++) {
+                screenSplatters.push({
+                    x: Math.random() * viewW,
+                    y: Math.random() * viewH,
+                    r: 8 + Math.random() * 36,
+                    alpha: 0.42 + Math.random() * 0.45
+                });
+            }
+        }
+
+        function drawJumpScareLoop(now) {
+            if (gameState !== 'SCARE') return;
+            const elapsed = (now - scareStartTime) / 1000;
+            const w = scareCanvas.width;
+            const h = scareCanvas.height;
+            // 整張臉極大化直接貼滿甚至略微超出螢幕邊緣
+            const base = Math.max(w, h) * 1.12;
+            const g = killerGhost || ghosts[0];
+
+            const zoom = Math.min(1.42, 0.96 + Math.pow(elapsed * 3.8, 1.15) * 0.28);
+            const shakeMag = reduceScare ? 10 : 30;
+            const ox = (Math.random() - 0.5) * shakeMag;
+            const oy = (Math.random() - 0.5) * shakeMag;
+            const twitchTilt = (g.headTilt * 0.32) + (Math.random() < 0.42 ? (Math.random() - 0.5) * 0.14 : 0);
+
+            // 血紅閃頻與漆黑背景
+            sCtx.fillStyle = Math.random() > 0.78 ? '#2b0000' : '#020000';
+            sCtx.fillRect(0, 0, w, h);
+
+            sCtx.save();
+            sCtx.translate(w / 2 + ox, h / 2 + oy + base * 0.04);
+            sCtx.rotate(twitchTilt);
+            sCtx.scale(zoom, zoom);
+
+            // 1. 濕冷凌亂貼在邊緣的黑色長髮基底
+            sCtx.fillStyle = '#040404';
+            sCtx.beginPath();
+            sCtx.ellipse(0, 0, base * 0.56, base * 0.68, 0, 0, Math.PI * 2);
+            sCtx.fill();
+
+            // 2. 蒼白青灰的臘質立體皮膚光影（整張臉佔據螢幕）
+            const faceGrad = sCtx.createRadialGradient(-base * 0.04, -base * 0.1, base * 0.05, 0, 0, base * 0.52);
+            faceGrad.addColorStop(0, '#cfd1c8');
+            faceGrad.addColorStop(0.42, '#9fa39b');
+            faceGrad.addColorStop(0.75, '#595b56');
+            faceGrad.addColorStop(1, '#151011');
+            sCtx.fillStyle = faceGrad;
+            sCtx.beginPath();
+            sCtx.ellipse(0, 0, base * 0.44, base * 0.56, 0, 0, Math.PI * 2);
+            sCtx.fill();
+
+            // 3. 青紫靜脈與皮下細微血管裂痕
+            sCtx.strokeStyle = 'rgba(58, 42, 74, 0.5)';
+            sCtx.lineWidth = Math.max(2, base * 0.004);
+            sCtx.beginPath();
+            sCtx.moveTo(-base * 0.24, -base * 0.42);
+            sCtx.quadraticCurveTo(-base * 0.17, -base * 0.28, -base * 0.22, -base * 0.2);
+            sCtx.moveTo(base * 0.26, -base * 0.38);
+            sCtx.quadraticCurveTo(base * 0.18, -base * 0.24, base * 0.15, -base * 0.16);
+            sCtx.moveTo(-base * 0.32, base * 0.08);
+            sCtx.quadraticCurveTo(-base * 0.24, base * 0.15, -base * 0.19, base * 0.24);
+            sCtx.moveTo(base * 0.3, base * 0.06);
+            sCtx.quadraticCurveTo(base * 0.23, base * 0.18, base * 0.18, base * 0.27);
+            sCtx.stroke();
+
+            // 4. 巨大的純黑雙眼（深陷且極度睜大，幾乎完全是純黑色，無眼白）
+            [-0.175, 0.175].forEach(exRatio => {
+                const ex = exRatio * base;
+                const ey = -base * 0.145;
+                // 深陷眼眶陰影
+                const socketGrad = sCtx.createRadialGradient(ex, ey, base * 0.04, ex, ey, base * 0.16);
+                socketGrad.addColorStop(0, 'rgba(5, 2, 3, 0.96)');
+                socketGrad.addColorStop(0.65, 'rgba(28, 16, 18, 0.72)');
+                socketGrad.addColorStop(1, 'rgba(60, 50, 50, 0)');
+                sCtx.fillStyle = socketGrad;
+                sCtx.beginPath();
+                sCtx.ellipse(ex, ey, base * 0.15, base * 0.145, 0, 0, Math.PI * 2);
+                sCtx.fill();
+
+                // 巨大的深不見底純黑眼球
+                sCtx.fillStyle = '#010101';
+                sCtx.beginPath();
+                sCtx.ellipse(ex, ey, base * 0.108, base * 0.122, 0, 0, Math.PI * 2);
+                sCtx.fill();
+
+                // 微弱濕潤淚膜高光
+                sCtx.fillStyle = 'rgba(215, 225, 235, 0.42)';
+                sCtx.beginPath();
+                sCtx.ellipse(ex - base * 0.032, ey - base * 0.044, base * 0.02, base * 0.011, -0.45, 0, Math.PI * 2);
+                sCtx.fill();
+                sCtx.fillStyle = 'rgba(180, 20, 20, 0.25)';
+                sCtx.beginPath();
+                sCtx.arc(ex + base * 0.024, ey + base * 0.048, base * 0.014, 0, Math.PI * 2);
+                sCtx.fill();
+            });
+
+            // 5. 寫實雙鼻孔與鼻樑陰影
+            sCtx.fillStyle = 'rgba(30, 26, 26, 0.35)';
+            sCtx.beginPath();
+            sCtx.moveTo(-base * 0.04, -base * 0.08);
+            sCtx.lineTo(-base * 0.06, base * 0.035);
+            sCtx.lineTo(base * 0.06, base * 0.035);
+            sCtx.lineTo(base * 0.04, -base * 0.08);
+            sCtx.fill();
+
+            sCtx.fillStyle = '#0f0303';
+            sCtx.beginPath();
+            sCtx.ellipse(-base * 0.038, base * 0.028, base * 0.022, base * 0.038, -0.22, 0, Math.PI * 2);
+            sCtx.ellipse(base * 0.038, base * 0.028, base * 0.022, base * 0.038, 0.22, 0, Math.PI * 2);
+            sCtx.fill();
+
+            // 6. 張得極大、但完全沒有笑的洞穴狀黑嘴（下顎脫臼般垂直拉長）
+            const jawOpen = Math.sin(elapsed * 26) * base * 0.012;
+            const mouthGrad = sCtx.createRadialGradient(0, base * 0.22, base * 0.02, 0, base * 0.23, base * 0.22);
+            mouthGrad.addColorStop(0, '#000000');
+            mouthGrad.addColorStop(0.75, '#0b0000');
+            mouthGrad.addColorStop(1, '#2d0606');
+            sCtx.fillStyle = mouthGrad;
+            sCtx.strokeStyle = '#3b1515';
+            sCtx.lineWidth = Math.max(5, base * 0.015);
+            sCtx.beginPath();
+            // 嘴角微微下垂，完全無笑意，呈現空洞與痛苦驚悚感
+            sCtx.moveTo(-base * 0.165, base * 0.125);
+            sCtx.quadraticCurveTo(0, base * 0.085, base * 0.165, base * 0.125);
+            sCtx.bezierCurveTo(base * 0.195, base * 0.26, base * 0.135, base * 0.42 + jawOpen, 0, base * 0.43 + jawOpen);
+            sCtx.bezierCurveTo(-base * 0.135, base * 0.42 + jawOpen, -base * 0.195, base * 0.26, -base * 0.165, base * 0.125);
+            sCtx.closePath();
+            sCtx.fill();
+            sCtx.stroke();
+
+            // 上顎與下顎邊緣暗沉參差牙齒（隱約可見，不誇張卡通化）
+            sCtx.fillStyle = 'rgba(176, 168, 150, 0.72)';
+            for (let i = -3; i <= 3; i++) {
+                const tx = i * base * 0.036;
+                sCtx.fillRect(tx - base * 0.013, base * 0.118, base * 0.026, base * 0.032);
+                sCtx.fillRect(tx - base * 0.012, base * 0.378 + jawOpen, base * 0.024, base * 0.026);
+            }
+
+            // 7. 七竅不斷湧出並動態流淌的暗紅濃稠鮮血
+            for (const drop of bloodDrops) {
+                const curLen = drop.len + elapsed * drop.speed * 1.45;
+                const x = drop.sx * base;
+                const y = drop.sy * base;
+                const grad = sCtx.createLinearGradient(x, y, x, y + curLen * base);
+                grad.addColorStop(0, '#380000');
+                grad.addColorStop(0.6, '#750000');
+                grad.addColorStop(1, '#aa0000');
+                sCtx.strokeStyle = grad;
+                sCtx.lineWidth = drop.width * base;
+                sCtx.lineCap = 'round';
+                sCtx.beginPath();
+                sCtx.moveTo(x, y);
+                sCtx.lineTo(x + Math.sin(elapsed * 16 + drop.sx * 24) * 4, y + curLen * base);
+                sCtx.stroke();
+            }
+
+            // 8. 濕冷凌亂貼在臉頰與額頭的黑色長髮
+            sCtx.strokeStyle = '#040404';
+            sCtx.lineWidth = Math.max(5, base * 0.016);
+            for (let i = -5; i <= 5; i++) {
+                if (i >= -1 && i <= 1) continue;
+                sCtx.beginPath();
+                sCtx.moveTo(i * base * 0.088, -base * 0.52);
+                sCtx.quadraticCurveTo(i * base * 0.11, -base * 0.05, i * base * 0.095, base * 0.52);
+                sCtx.stroke();
+            }
+
+            sCtx.restore();
+
+            // 9. 高對比度噪點與螢幕血濺效果
+            for (const sp of screenSplatters) {
+                const sGrad = sCtx.createRadialGradient(sp.x, sp.y, sp.r * 0.1, sp.x, sp.y, sp.r);
+                sGrad.addColorStop(0, `rgba(98, 0, 0, ${sp.alpha})`);
+                sGrad.addColorStop(1, 'rgba(40, 0, 0, 0)');
+                sCtx.fillStyle = sGrad;
+                sCtx.beginPath();
+                sCtx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
+                sCtx.fill();
+            }
+            sCtx.fillStyle = `rgba(255, 255, 255, ${(Math.random() * 0.08).toFixed(3)})`;
+            for (let i = 0; i < 60; i++) {
+                sCtx.fillRect(Math.random() * w, Math.random() * h, Math.random() * 4 + 1, 2);
+            }
+
+            scareAnimId = requestAnimationFrame(drawJumpScareLoop);
+        }
+
+        // ==========================================
+        // 8. 事件監聽（鍵盤 + 手機搖桿 + 衝刺鈕）
+        // ==========================================
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            touchTarget = null;
+        });
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        function handleJoystickMove(clientX, clientY) {
+            const rect = joystickZone.getBoundingClientRect();
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const maxDist = rect.width / 2 - 18;
+            let dx = clientX - cx;
+            let dy = clientY - cy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > maxDist) {
+                dx = (dx / dist) * maxDist;
+                dy = (dy / dist) * maxDist;
+            }
+            joystickKnob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+            joystickVec.x = dx / maxDist;
+            joystickVec.y = dy / maxDist;
+        }
+
+        joystickZone.addEventListener('touchstart', (e) => {
+            joystickActive = true;
+            if (e.touches.length > 0) handleJoystickMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        joystickZone.addEventListener('touchmove', (e) => {
+            if (joystickActive && e.touches.length > 0) handleJoystickMove(e.touches[0].clientX, e.touches[0].clientY);
+        }, { passive: true });
+        joystickZone.addEventListener('touchend', () => {
+            joystickActive = false;
+            joystickVec = { x: 0, y: 0 };
+            joystickKnob.style.transform = 'translate(-50%, -50%)';
+        });
+
+        sprintBtn.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            touchSprinting = true;
+            sprintBtn.classList.add('active');
+        }, { passive: false });
+        sprintBtn.addEventListener('touchend', () => {
+            touchSprinting = false;
+            sprintBtn.classList.remove('active');
+        });
+        sprintBtn.addEventListener('mousedown', () => {
+            touchSprinting = true;
+            sprintBtn.classList.add('active');
+        });
+        window.addEventListener('mouseup', () => {
+            touchSprinting = false;
+            sprintBtn.classList.remove('active');
+            touchTarget = null;
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (gameState === 'PLAYING') touchTarget = { x: e.clientX, y: e.clientY };
+        });
+        canvas.addEventListener('mousemove', (e) => {
+            if (gameState === 'PLAYING' && e.buttons === 1) touchTarget = { x: e.clientX, y: e.clientY };
+        });
+
+        startBtn.addEventListener('click', startGame);
+        restartBtn.addEventListener('click', startGame);
+        backToMenuBtn.addEventListener('click', () => {
+            gameOverScreen.classList.add('hidden');
+            gameOverScreen.classList.remove('flex');
+            startScreen.classList.remove('hidden');
+            joystickZone.style.display = 'none';
+            sprintBtn.style.display = 'none';
+            gameState = 'MENU';
+        });
+
+        muteToggleHud.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundCheckbox.checked = soundEnabled;
+            updateMuteUI();
+        });
+
+        resizeCanvas();
+        bestScoreDisplay.textContent = `${bestTime.toFixed(1)} 秒`;
+    </script>
+</body>
+</html>
